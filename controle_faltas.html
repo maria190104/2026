@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle de Faltas — Faculdade</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f0e8;
+    --surface: #ffffff;
+    --surface2: #ede8df;
+    --ink: #1a1612;
+    --muted: #8a8070;
+    --ok: #2d6a4f;
+    --ok-bg: #d8f3dc;
+    --warn: #e07b00;
+    --warn-bg: #fff3cd;
+    --danger: #c1121f;
+    --danger-bg: #ffe0e3;
+    --accent: #c1121f;
+    --border: #d8d0c4;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+  }
+
+  /* Grain texture */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0.5;
+  }
+
+  .app {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 32px 20px 60px;
+  }
+
+  /* Header */
+  header {
+    margin-bottom: 36px;
+    position: relative;
+  }
+
+  .header-tag {
+    font-size: 10px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  header h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(30px, 7vw, 52px);
+    font-weight: 800;
+    line-height: 1;
+    color: var(--ink);
+  }
+
+  header h1 span { color: var(--accent); }
+
+  .header-line {
+    width: 100%;
+    height: 2px;
+    background: var(--ink);
+    margin-top: 16px;
+  }
+
+  /* Add discipline form */
+  .add-section {
+    background: var(--ink);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 28px;
+    color: #f5f0e8;
+  }
+
+  .add-section h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    opacity: 0.7;
+  }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 10px;
+    align-items: end;
+  }
+
+  @media (max-width: 560px) {
+    .form-row { grid-template-columns: 1fr 1fr; }
+    .form-row .btn-add { grid-column: 1 / -1; }
+  }
+
+  .field label {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    opacity: 0.5;
+    margin-bottom: 6px;
+  }
+
+  .field input, .field select {
+    width: 100%;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: #f5f0e8;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .field input::placeholder { opacity: 0.4; }
+  .field input:focus, .field select:focus { border-color: rgba(255,255,255,0.5); }
+  .field select option { background: #1a1612; }
+
+  .btn-add {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 20px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: transform 0.1s, opacity 0.2s;
+    white-space: nowrap;
+    height: 40px;
+  }
+
+  .btn-add:hover { opacity: 0.85; }
+  .btn-add:active { transform: scale(0.97); }
+
+  /* Discipline cards */
+  .disciplines { display: flex; flex-direction: column; gap: 16px; }
+
+  .disc-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    transition: box-shadow 0.2s;
+  }
+
+  .disc-card:hover { box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+
+  .disc-card.status-ok { border-left: 4px solid var(--ok); }
+  .disc-card.status-warn { border-left: 4px solid var(--warn); }
+  .disc-card.status-danger { border-left: 4px solid var(--danger); }
+  .disc-card.status-fi { border-left: 4px solid #6b0a0f; background: #fff5f5; }
+
+  .disc-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    gap: 12px;
+  }
+
+  .disc-name {
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .disc-chs {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+
+  .badge {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+
+  .badge-ok { background: var(--ok-bg); color: var(--ok); }
+  .badge-warn { background: var(--warn-bg); color: var(--warn); }
+  .badge-danger { background: var(--danger-bg); color: var(--danger); }
+  .badge-fi { background: #6b0a0f; color: white; }
+
+  .disc-body {
+    padding: 0 20px 16px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  /* Progress bar */
+  .freq-bar-wrap { flex: 1; min-width: 160px; }
+
+  .freq-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .freq-label strong { font-size: 18px; color: var(--ink); font-family: 'Syne', sans-serif; }
+
+  .bar-track {
+    height: 8px;
+    background: var(--surface2);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.5s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  .bar-ok { background: var(--ok); }
+  .bar-warn { background: var(--warn); }
+  .bar-danger { background: var(--danger); }
+  .bar-fi { background: #6b0a0f; }
+
+  .limit-line {
+    position: relative;
+    margin-top: 3px;
+    height: 12px;
+  }
+
+  .limit-marker {
+    position: absolute;
+    transform: translateX(-50%);
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 0.5px;
+  }
+
+  /* Falta controls */
+  .falta-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface2);
+    border-radius: 10px;
+    padding: 8px 12px;
+  }
+
+  .falta-controls span {
+    font-family: 'Syne', sans-serif;
+    font-size: 24px;
+    font-weight: 800;
+    min-width: 36px;
+    text-align: center;
+    color: var(--ink);
+  }
+
+  .btn-falta {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: none;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.1s;
+    line-height: 1;
+  }
+
+  .btn-falta:active { transform: scale(0.9); }
+  .btn-minus { background: var(--surface); color: var(--ink); border: 1px solid var(--border); }
+  .btn-plus { background: var(--ink); color: var(--bg); }
+
+  .faltas-label {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-align: center;
+    margin-top: 2px;
+  }
+
+  .btn-remove {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 18px;
+    padding: 4px;
+    border-radius: 6px;
+    transition: color 0.2s, background 0.2s;
+    line-height: 1;
+  }
+
+  .btn-remove:hover { color: var(--danger); background: var(--danger-bg); }
+
+  /* Safe count chip */
+  .safe-chip {
+    font-size: 11px;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    padding: 10px 20px;
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .safe-chip b { color: var(--ok); }
+  .safe-chip .used { color: var(--danger); }
+
+  /* Empty state */
+  .empty {
+    text-align: center;
+    padding: 48px 20px;
+    color: var(--muted);
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+  }
+
+  .empty .icon { font-size: 40px; margin-bottom: 12px; }
+  .empty p { font-size: 13px; line-height: 1.8; }
+
+  /* Summary bar */
+  .summary {
+    background: var(--surface2);
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .summary-item strong {
+    display: block;
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--ink);
+    line-height: 1;
+  }
+
+  .summary-item.s-fi strong { color: var(--danger); }
+
+  footer {
+    text-align: center;
+    padding-top: 32px;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="header-tag">// semestre letivo</div>
+    <h1>Controle de<br><span>Faltas</span></h1>
+    <div class="header-line"></div>
+  </header>
+
+  <!-- Add discipline -->
+  <div class="add-section">
+    <h2>+ Adicionar Disciplina</h2>
+    <div class="form-row">
+      <div class="field">
+        <label>Nome da disciplina</label>
+        <input type="text" id="inputName" placeholder="Ex: Bioquímica">
+      </div>
+      <div class="field">
+        <label>Aulas/semana</label>
+        <select id="inputAulas">
+          <option value="1">1 aula/sem</option>
+          <option value="2">2 aulas/sem</option>
+          <option value="3" selected>3 aulas/sem</option>
+          <option value="4">4 aulas/sem</option>
+          <option value="5">5 aulas/sem</option>
+          <option value="6">6 aulas/sem</option>
+          <option value="7">7 aulas/sem</option>
+          <option value="8">8 aulas/sem</option>
+          <option value="9">9 aulas/sem</option>
+          <option value="10">10 aulas/sem</option>
+        </select>
+      </div>
+      <button class="btn-add" onclick="addDiscipline()">ADICIONAR</button>
+    </div>
+  </div>
+
+  <!-- Summary -->
+  <div class="summary" id="summary" style="display:none">
+    <div class="summary-item">
+      <strong id="s-total">0</strong>
+      disciplinas
+    </div>
+    <div class="summary-item">
+      <strong id="s-ok">0</strong>
+      em dia ✓
+    </div>
+    <div class="summary-item s-fi">
+      <strong id="s-fi">0</strong>
+      em risco/FI ⚠
+    </div>
+  </div>
+
+  <!-- Cards -->
+  <div class="disciplines" id="disciplineList">
+    <div class="empty" id="emptyState">
+      <div class="icon">📋</div>
+      <p>Nenhuma disciplina cadastrada ainda.<br>Adicione suas matérias acima para começar a controlar as faltas.</p>
+    </div>
+  </div>
+
+  <footer>controle de faltas — baseado na tabela de frequência institucional</footer>
+</div>
+
+<script>
+// Frequency table: rows = faltas, cols = nAulas (1..10)
+// Values from the image
+const FREQ_TABLE = {
+  1:  [100,97.2,94.4,91.7,88.9,86.1,83.3,80.6,77.8,75.0,72.2,69.4,66.7,63.9,61.1,58.3,55.6,52.8,50.0,47.2,44.4,41.7,38.9,36.1,33.3,30.6,27.8,25.0,22.2,19.4,16.7,13.9,11.1,8.3,5.6,2.8,0.0],
+  2:  [100,98.1,96.3,94.4,92.6,90.7,88.9,87.0,85.2,83.3,81.5,79.6,77.8,75.9,74.1,72.2,70.4,68.5,66.7,64.8,63.0,61.1,59.3,57.4,55.6,53.7,51.9,50.0,48.1,46.3,44.4,42.6,40.7,38.9,37.0,35.2,33.3,31.5,29.6,27.8,25.9,24.1,22.2,20.4,18.5,16.7,14.8,13.0,11.1,9.3,7.4],
+  3:  [100,98.6,97.2,95.8,94.4,93.1,91.7,90.3,88.9,87.5,86.1,84.7,83.3,81.9,80.6,79.2,77.8,76.4,75.0,73.6,72.2,70.8,69.4,68.1,66.7,65.3,63.9,62.5,61.1,59.7,58.3,56.9,55.6,54.2,52.8,51.4,50.0,48.6,47.2,45.8,44.4,43.1,41.7,40.3,38.9,37.5,36.1,34.7,33.3,31.9,30.6],
+  4:  [100,98.9,97.8,96.7,95.6,94.4,93.3,92.2,91.1,90.0,88.9,87.8,86.7,85.6,84.4,83.3,82.2,81.1,80.0,78.9,77.8,76.7,75.6,74.4,73.3,72.2,71.1,70.0,68.9,67.8,66.7,65.6,64.4,63.3,62.2,61.1,60.0,58.9,57.8,56.7,55.6,54.4,53.3,52.2,51.1,50.0,48.9,47.8,46.7,45.6,44.4],
+  5:  [100,99.1,98.1,97.2,96.3,95.4,94.4,93.5,92.6,91.7,90.7,89.8,88.9,88.0,87.0,86.1,85.2,84.3,83.3,82.4,81.5,80.6,79.6,78.7,77.8,76.9,75.9,75.0,74.1,73.1,72.2,71.3,70.4,69.4,68.5,67.6,66.7,65.7,64.8,63.9,63.0,62.0,61.1,60.2,59.3,58.3,57.4,56.5,55.6,54.6,53.7],
+  6:  [100,99.1,98.1,97.2,96.3,95.4,94.4,93.5,92.6,91.7,90.7,89.8,88.9,88.0,87.0,86.1,85.2,84.3,83.3,82.4,81.5,80.6,79.6,78.7,77.8,76.9,75.9,75.0,74.1,73.1,72.2,71.3,70.4,69.4,68.5,67.6,66.7,65.7,64.8,63.9,63.0,62.0,61.1,60.2,59.3,58.3,57.4,56.5,55.6,54.6,53.7],
+  7:  [100,99.2,98.4,97.6,96.8,96.0,95.2,94.4,93.7,92.9,92.1,91.3,90.5,89.7,88.9,88.1,87.3,86.5,85.7,84.9,84.1,83.3,82.5,81.7,81.0,80.2,79.4,78.6,77.8,77.0,76.2,75.4,74.6,73.8,73.0,72.2,71.4,70.6,69.8,69.0,68.3,67.5,66.7,65.9,65.1,64.3,63.5,62.7,61.9,61.1,60.3],
+  8:  [100,99.2,98.4,97.6,96.9,96.1,95.3,94.5,93.8,93.0,92.2,91.4,90.6,89.8,89.1,88.3,87.5,86.7,85.9,85.2,84.4,83.6,82.8,82.0,81.3,80.5,79.7,78.9,78.1,77.4,76.6,75.8,75.0,74.2,73.4,72.7,71.9,71.1,70.3,69.5,68.8,68.0,67.2,66.4,65.6,64.8,64.1,63.3,62.5,61.7,60.9],
+  9:  [100,99.3,98.6,97.9,97.2,96.5,95.8,95.1,94.4,93.8,93.1,92.4,91.7,91.0,90.3,89.6,88.9,88.2,87.5,86.8,86.1,85.4,84.7,84.0,83.3,82.6,81.9,81.3,80.6,79.9,79.2,78.5,77.8,77.1,76.4,75.7,75.0,74.3,73.6,72.9,72.2,71.5,70.8,70.1,69.4,68.8,68.1,67.4,66.7,65.9,65.3],
+  10: [100,99.4,98.9,98.3,97.8,97.2,96.7,96.1,95.6,95.0,94.4,93.9,93.3,92.8,92.2,91.7,91.1,90.6,90.0,89.4,88.9,88.3,87.8,87.2,86.7,86.1,85.6,85.0,84.4,83.9,83.3,82.8,82.2,81.7,81.1,80.6,80.0,79.4,78.9,78.3,77.8,77.2,76.7,76.1,75.6,75.0,74.4,73.9,73.3,72.8,72.2]
+};
+
+const LIMITE_FI = 75.0; // abaixo disso = FI
+
+let disciplines = JSON.parse(localStorage.getItem('faltas_disc') || '[]');
+
+function getFreq(nAulas, faltas) {
+  const col = FREQ_TABLE[nAulas];
+  if (!col || faltas >= col.length) return 0;
+  return col[faltas];
+}
+
+function getCHS(nAulas) {
+  return nAulas * 15;
+}
+
+function getMaxFaltas(nAulas) {
+  const col = FREQ_TABLE[nAulas];
+  for (let i = col.length - 1; i >= 0; i--) {
+    if (col[i] >= LIMITE_FI) return i;
+  }
+  return 0;
+}
+
+function save() {
+  localStorage.setItem('faltas_disc', JSON.stringify(disciplines));
+}
+
+function addDiscipline() {
+  const name = document.getElementById('inputName').value.trim();
+  const nAulas = parseInt(document.getElementById('inputAulas').value);
+  if (!name) { document.getElementById('inputName').focus(); return; }
+  disciplines.push({ id: Date.now(), name, nAulas, faltas: 0 });
+  save();
+  document.getElementById('inputName').value = '';
+  render();
+}
+
+document.getElementById('inputName').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addDiscipline();
+});
+
+function changeFaltas(id, delta) {
+  const d = disciplines.find(d => d.id === id);
+  if (!d) return;
+  d.faltas = Math.max(0, d.faltas + delta);
+  save();
+  render();
+}
+
+function removeDiscipline(id) {
+  disciplines = disciplines.filter(d => d.id !== id);
+  save();
+  render();
+}
+
+function render() {
+  const list = document.getElementById('disciplineList');
+  const empty = document.getElementById('emptyState');
+  const summary = document.getElementById('summary');
+
+  if (disciplines.length === 0) {
+    list.innerHTML = '';
+    list.appendChild(empty);
+    summary.style.display = 'none';
+    return;
+  }
+
+  summary.style.display = 'flex';
+  let okCount = 0, fiCount = 0;
+
+  list.innerHTML = disciplines.map(d => {
+    const freq = getFreq(d.nAulas, d.faltas);
+    const maxFaltas = getMaxFaltas(d.nAulas);
+    const faltasRestantes = maxFaltas - d.faltas;
+    const chs = getCHS(d.nAulas);
+
+    let status, badgeClass, badgeText, barClass;
+    if (freq === 0 || d.faltas > maxFaltas) {
+      status = 'fi'; badgeClass = 'badge-fi'; badgeText = '⛔ REPROVADO POR FALTA';
+      barClass = 'bar-fi'; fiCount++;
+    } else if (freq < 80) {
+      status = 'danger'; badgeClass = 'badge-danger'; badgeText = '⚠ ATENÇÃO';
+      barClass = 'bar-danger'; fiCount++;
+    } else if (freq < 88) {
+      status = 'warn'; badgeClass = 'badge-warn'; badgeText = '⚡ CUIDADO';
+      barClass = 'bar-warn'; okCount++;
+    } else {
+      status = 'ok'; badgeClass = 'badge-ok'; badgeText = '✓ OK';
+      barClass = 'bar-ok'; okCount++;
+    }
+
+    const barW = Math.min(100, Math.max(0, freq));
+    const limitPct = LIMITE_FI;
+
+    return `
+    <div class="disc-card status-${status}">
+      <div class="disc-header">
+        <div class="disc-name">${d.name}</div>
+        <div class="disc-chs">${d.nAulas}×/sem · CHS ${chs}h</div>
+        <div class="badge ${badgeClass}">${badgeText}</div>
+        <button class="btn-remove" onclick="removeDiscipline(${d.id})" title="Remover">×</button>
+      </div>
+      <div class="disc-body">
+        <div class="freq-bar-wrap">
+          <div class="freq-label">
+            <span>Frequência</span>
+            <strong>${freq.toFixed(1)}%</strong>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill ${barClass}" style="width:${barW}%"></div>
+          </div>
+          <div class="limit-line">
+            <span class="limit-marker" style="left:${limitPct}%">▲ 75%</span>
+          </div>
+        </div>
+        <div>
+          <div class="falta-controls">
+            <button class="btn-falta btn-minus" onclick="changeFaltas(${d.id}, -1)">−</button>
+            <span>${d.faltas}</span>
+            <button class="btn-falta btn-plus" onclick="changeFaltas(${d.id}, +1)">+</button>
+          </div>
+          <div class="faltas-label">FALTAS</div>
+        </div>
+      </div>
+      <div class="safe-chip">
+        <span>Limite: <b>${maxFaltas} faltas</b></span>
+        ${faltasRestantes > 0
+          ? `<span>Ainda pode faltar: <b>${faltasRestantes}×</b></span>`
+          : `<span class="used">Limite atingido!</span>`}
+        <span>Aulas dadas: ~${d.nAulas * 20} no semestre</span>
+      </div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('s-total').textContent = disciplines.length;
+  document.getElementById('s-ok').textContent = okCount;
+  document.getElementById('s-fi').textContent = fiCount;
+}
+
+render();
+</script>
+</body>
+</html>
